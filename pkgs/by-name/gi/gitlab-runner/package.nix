@@ -97,11 +97,19 @@ buildGoModule (finalAttrs: {
     writableTmpDirAsHomeHook
   ];
 
-  # Expects the x86_64 helper image on every platform, while autoset picks the
-  # build platform's architecture
-  checkFlags = lib.optionals (!stdenv.buildPlatform.isx86_64) [
-    "-skip=^TestPrepare/autoset_helper_arch_and_os_on_non_windows_does_not_need_windows_kernel_version$"
-  ];
+  checkFlags =
+    let
+      skippedTests = [
+        # Expects the x86_64 helper image on every platform, while autoset picks the
+        # build platform's architecture
+        "TestPrepare/autoset_helper_arch_and_os_on_non_windows_does_not_need_windows_kernel_version"
+        # Timing-based throughput simulation, too slow on aarch64 builders
+        "TestBreaker_Simulation_PartialFailuresDoNotThrottle"
+      ];
+    in
+    lib.optionals (!stdenv.buildPlatform.isx86_64) [
+      "-skip=^${lib.concatStringsSep "$|^" skippedTests}$"
+    ];
 
   preCheck = ''
     # Make the tests pass outside of GitLab CI
